@@ -4,17 +4,20 @@
 // Estructura esperada:
 //   projects/01-carbon-motives/01-foto.jpg, 02-foto.jpg, ...
 //   projects/04-hyundai/01-portada.png, 51-exterior/01-foto.png, ...
-// - El orden de proyectos = orden alfabético de las carpetas (por eso el prefijo 01-, 02-...)
-// - Dentro de un proyecto: primero las imágenes de la carpeta y luego las de cada subcarpeta
+// - Orden de proyectos = orden alfabético de carpetas (prefijo 01-, 02-...)
+// - Dentro de un proyecto: primero los archivos de la carpeta y luego los de cada subcarpeta
 //   (orden alfabético "natural": 2 antes que 10)
-// - La primera imagen es la portada del portfolio
+// - El primer archivo es la portada del portfolio (debe ser una imagen)
+// - Se admiten imágenes (jpg, png, webp, avif, gif) y vídeos (mp4, webm)
+// - Para cada imagen se guarda ancho/alto: la web usa eso para decidir el diseño
 // - El título sale del nombre de la carpeta: "01-carbon-motives" -> "Carbon Motives"
-import { readdirSync, writeFileSync, existsSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync, existsSync, openSync, readSync, closeSync } from 'node:fs';
 import { join } from 'node:path';
 
 const root = process.argv[2] || '.';
 const projectsDir = join(root, 'projects');
 const IMG = /\.(jpe?g|png|webp|avif|gif)$/i;
+const VID = /\.(mp4|webm)$/i;
 const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 
 if (!existsSync(projectsDir)) {
@@ -22,9 +25,42 @@ if (!existsSync(projectsDir)) {
   process.exit(1);
 }
 
+// Lee ancho/alto de PNG, JPEG, GIF y WebP leyendo solo la cabecera
+function imageSize(path) {
+  const fd = openSync(path, 'r');
+  try {
+    const head = Buffer.alloc(64);
+    readSync(fd, head, 0, 64, 0);
+    if (head.toString('latin1', 1, 4) === 'PNG') return { w: head.readUInt32BE(16), h: head.readUInt32BE(20) };
+    if (head.toString('latin1', 0, 3) === 'GIF') return { w: head.readUInt16LE(6), h: head.readUInt16LE(8) };
+    if (head.toString('latin1', 0, 4) === 'RIFF' && head.toString('latin1', 8, 12) === 'WEBP') {
+      const t = head.toString('latin1', 12, 16);
+      if (t === 'VP8X') return { w: 1 + head.readUIntLE(24, 3), h: 1 + head.readUIntLE(27, 3) };
+      if (t === 'VP8 ') return { w: head.readUInt16LE(26) & 0x3fff, h: head.readUInt16LE(28) & 0x3fff };
+      if (t === 'VP8L') { const b = head.readUInt32LE(21); return { w: (b & 0x3fff) + 1, h: ((b >> 14) & 0x3fff) + 1 }; }
+    }
+    if (head[0] === 0xff && head[1] === 0xd8) {
+      const buf = readFileSync(path);
+      let i = 2;
+      while (i < buf.length) {
+        if (buf[i] !== 0xff) { i++; continue; }
+        const m = buf[i + 1];
+        if (m >= 0xc0 && m <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(m)) return { h: buf.readUInt16BE(i + 5), w: buf.readUInt16BE(i + 7) };
+        i += 2 + buf.readUInt16BE(i + 2);
+      }
+    }
+  } finally { closeSync(fd); }
+  return null; // formato sin cabecera conocida (p.ej. avif): la web lo trata como imagen ancha
+}
+
 function collect(dir, rel) {
   const entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) => collator.compare(a.name, b.name));
-  const out = entries.filter(e => e.isFile() && IMG.test(e.name)).map(e => `${rel}/${encodeURIComponent(e.name)}`);
+  const out = [];
+  for (const e of entries.filter(e => e.isFile())) {
+    const src = `${rel}/${encodeURIComponent(e.name)}`;
+    if (IMG.test(e.name)) out.push({ type: 'image', src, ...(imageSize(join(dir, e.name)) || {}) });
+    else if (VID.test(e.name)) out.push({ type: 'video', src });
+  }
   for (const d of entries.filter(e => e.isDirectory())) {
     out.push(...collect(join(dir, d.name), `${rel}/${encodeURIComponent(d.name)}`));
   }
@@ -36,13 +72,13 @@ const projects = readdirSync(projectsDir, { withFileTypes: true })
   .map(d => d.name)
   .sort(collator.compare)
   .map(folder => {
-    const images = collect(join(projectsDir, folder), `projects/${encodeURIComponent(folder)}`);
+    const items = collect(join(projectsDir, folder), `projects/${encodeURIComponent(folder)}`);
     const clean = folder.replace(/^\d+[-_ ]*/, '');
     const title = clean.replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) || folder;
     const slug = clean.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || folder;
-    return { slug, title, images };
+    return { slug, title, items };
   })
-  .filter(p => p.images.length > 0);
+  .filter(p => p.items.some(i => i.type === 'image'));
 
 writeFileSync(join(root, 'projects.json'), JSON.stringify({ projects }, null, 2));
-console.log(`projects.json: ${projects.length} proyectos, ${projects.reduce((n, p) => n + p.images.length, 0)} imágenes`);
+console.log(`projects.json: ${projects.length} proyectos, ${projects.reduce((n, p) => n + p.items.length, 0)} archivos`);

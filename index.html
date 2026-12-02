@@ -280,6 +280,7 @@
             const projectSection = document.getElementById(projectId);
             if(projectSection) {
                 projectSection.classList.remove('hidden');
+                if (typeof layoutGalleries === 'function') layoutGalleries();
             }
              window.scrollTo(0, 0);
         }
@@ -293,6 +294,61 @@
         // ---------- Portfolio automático desde projects.json ----------
         // projects.json lo genera GitHub Actions a partir de las carpetas /projects/*
         // Si no existe (p.ej. abriendo el HTML en local con file://), se queda el contenido manual de respaldo.
+        //
+        // Diseño de cada galería:
+        //  1) Portada + imágenes anchas (panorámicas 16:9 o más) y vídeos: a ancho completo, pegadas.
+        //  2) Imágenes verticales/cuadradas/menos anchas: al final, en filas de igual altura,
+        //     una al lado de otra y centradas, sin estirarlas más de la cuenta (no pierden resolución).
+        const FULL_RATIO = 1.7;   // ancho/alto mínimo para considerarla "de ancho completo"
+        const GAP = 8;            // separación (px) entre fotos de las filas
+        const isFull = it => it.type === 'video' || !it.w || !it.h || (it.w / it.h) >= FULL_RATIO;
+
+        function layoutRows(box) {
+            const items = box._items;
+            const cs = getComputedStyle(box);
+            const W = Math.floor(box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight));
+            if (!W || !items) return;
+            const target = W >= 1100 ? 520 : (W >= 700 ? 420 : 300);
+            box.innerHTML = '';
+            const rows = [];
+            let row = [], sum = 0;
+            const rowH = (r, s) => (W - GAP * (r.length - 1)) / s;
+            items.forEach(it => {
+                const a = it.w / it.h;
+                // Si añadir esta foto aleja más la fila de la altura objetivo, se cierra la fila antes
+                if (row.length && Math.abs(rowH(row.concat(it), sum + a) - target) > Math.abs(rowH(row, sum) - target)) {
+                    rows.push({ row, sum, full: true });
+                    row = []; sum = 0;
+                }
+                row.push(it); sum += a;
+            });
+            if (row.length) rows.push({ row, sum, full: false });
+
+            rows.forEach((r, idx) => {
+                const last = idx === rows.length - 1;
+                // La última fila incompleta no se estira: se queda a la altura objetivo y centrada
+                let h = rowH(r.row, r.sum);
+                if (last && h > target) h = target;
+                const div = document.createElement('div');
+                div.style.cssText = `display:flex;justify-content:center;gap:${GAP}px;margin-bottom:${GAP}px`;
+                r.row.forEach(it => {
+                    const img = document.createElement('img');
+                    img.src = it.src;
+                    img.alt = box._title;
+                    img.loading = 'lazy';
+                    img.decoding = 'async';
+                    img.style.cssText = `width:${(it.w / it.h) * h}px;height:${h}px;object-fit:cover;display:block`;
+                    div.appendChild(img);
+                });
+                box.appendChild(div);
+            });
+        }
+
+        function layoutGalleries() {
+            document.querySelectorAll('.rows-gallery').forEach(layoutRows);
+        }
+        window.addEventListener('resize', layoutGalleries);
+
         async function loadProjects() {
             try {
                 const res = await fetch('projects.json', { cache: 'no-cache' });
@@ -308,20 +364,21 @@
 
                 data.projects.forEach(p => {
                     const id = 'project-' + p.slug;
+                    const cover = p.items.find(i => i.type === 'image');
 
                     // Tarjeta en la cuadrícula del portfolio (portada = primera imagen)
                     const card = document.createElement('div');
                     card.className = 'portfolio-item cursor-pointer w-full';
                     card.addEventListener('click', () => showProject(id));
-                    const cover = document.createElement('img');
-                    cover.src = p.images[0];
-                    cover.alt = p.title;
-                    cover.className = 'w-full h-auto';
-                    cover.decoding = 'async';
-                    card.appendChild(cover);
+                    const cimg = document.createElement('img');
+                    cimg.src = cover.src;
+                    cimg.alt = p.title;
+                    cimg.className = 'w-full h-auto';
+                    cimg.decoding = 'async';
+                    card.appendChild(cimg);
                     list.appendChild(card);
 
-                    // Galería a ancho completo, sin separación vertical
+                    // Sección del proyecto
                     const sec = document.createElement('section');
                     sec.id = id;
                     sec.className = 'page-section hidden';
@@ -332,18 +389,45 @@
                     back.innerHTML = '&larr; Back to Portfolio';
                     back.addEventListener('click', () => showSection('portfolio'));
                     head.appendChild(back);
+
+                    // La portada va siempre primera; después las anchas y vídeos; las demás, al final
+                    const full = [], small = [];
+                    p.items.forEach(it => {
+                        if (it === cover || isFull(it)) { if (it === cover && !isFull(it)) small.push(it); else full.push(it); }
+                        else small.push(it);
+                    });
+                    full.sort((x, y) => (x === cover ? -1 : y === cover ? 1 : 0));
+
                     const gallery = document.createElement('div');
                     gallery.className = 'w-full';
-                    p.images.forEach((src, i) => {
-                        const img = document.createElement('img');
-                        img.src = src;
-                        img.alt = p.title + ' – ' + (i + 1);
-                        img.className = 'w-full h-auto block';
-                        img.decoding = 'async';
-                        if (i > 0) img.loading = 'lazy';
-                        gallery.appendChild(img);
+                    full.forEach((it, i) => {
+                        let el;
+                        if (it.type === 'video') {
+                            el = document.createElement('video');
+                            el.src = it.src;
+                            el.controls = true;
+                            el.playsInline = true;
+                            el.preload = 'metadata';
+                        } else {
+                            el = document.createElement('img');
+                            el.src = it.src;
+                            el.alt = p.title + ' – ' + (i + 1);
+                            el.decoding = 'async';
+                            if (i > 0) el.loading = 'lazy';
+                        }
+                        el.className = 'w-full h-auto block';
+                        gallery.appendChild(el);
                     });
                     sec.append(head, gallery);
+
+                    if (small.length) {
+                        const box = document.createElement('div');
+                        box.className = 'rows-gallery mx-auto px-6';
+                        box.style.cssText = 'max-width:1500px;margin-top:64px;margin-bottom:64px;box-sizing:border-box';
+                        box._items = small.filter(i => i.type === 'image' && i.w && i.h);
+                        box._title = p.title;
+                        sec.appendChild(box);
+                    }
                     holder.appendChild(sec);
                 });
             } catch (e) {
