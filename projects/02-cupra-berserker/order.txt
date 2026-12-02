@@ -1,0 +1,17 @@
+# Orden de las fotos de este proyecto (una por línea). La primera es la portada.
+# Mueve las líneas para reordenar; lo que no esté aquí se añade al final.
+01-Mesa-de-trabajo-1.png
+02-Mesa-de-trabajo-2.png
+03-Mesa-de-trabajo-3.png
+04-Mesa-de-trabajo-4.png
+05-Mesa-de-trabajo-5.png
+06-Mesa-de-trabajo-6.png
+07-Mesa-de-trabajo-7.png
+08-Mesa-de-trabajo-8.png
+09-Mesa-de-trabajo-9.png
+10-Mesa-de-trabajo-10.png
+11-Mesa-de-trabajo-11.png
+12-Mesa-de-trabajo-12.png
+13-Mesa-de-trabajo-13.png
+14-Mesa-de-trabajo-14.png
+15-Mesa-de-trabajo-15.png

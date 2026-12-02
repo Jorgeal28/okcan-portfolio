@@ -7,6 +7,16 @@
    - Vale también vídeo (`.mp4`, mejor menos de 50 MB).
 3. `Commit changes`. En 1-2 minutos aparece en la web. No hay que tocar código.
 
+## Cambiar el orden de las fotos (rápido)
+Cada proyecto tiene un archivo `order.txt` (en `projects/<proyecto>/order.txt`) con **un nombre de foto por línea**.
+1. Ábrelo en GitHub → lápiz ✏️ (Edit).
+2. Mueve las líneas al orden que quieras. **La primera línea es la portada.**
+3. `Commit changes`. En 1-2 minutos se ve en la web.
+
+- Las fotos que subas nuevas y no estén en la lista se añaden al final.
+- Las líneas que empiezan por `#` y las vacías se ignoran.
+- El orden de los proyectos en el portfolio se cambia igual en `projects/order.txt` (un nombre de carpeta por línea).
+
 ## Cómo se coloca el contenido
 - Portada, imágenes anchas (panorámicas / 16:9) y vídeos: a ancho completo, pegados.
 - Imágenes verticales, cuadradas o menos anchas: se colocan **al final**, en filas de igual altura, una al lado de otra y centradas.

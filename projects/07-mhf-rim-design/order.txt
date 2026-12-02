@@ -1,0 +1,6 @@
+# Orden de las fotos de este proyecto (una por línea). La primera es la portada.
+# Mueve las líneas para reordenar; lo que no esté aquí se añade al final.
+01-MHF-Artboard001.png
+02-MHF-Artboard002.png
+03-MHF-Artboard003.png
+04-MHF-Artboard004.png

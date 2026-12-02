@@ -1,0 +1,9 @@
+# Orden de las fotos de este proyecto (una por línea). La primera es la portada.
+# Mueve las líneas para reordenar; lo que no esté aquí se añade al final.
+00-Baiku2022-Portada.png
+01-Baiku2022-MOOD.png
+03-Baiku2022-Renders01.png
+04-Baiku2022-Renders02.png
+05-Baiku2022-Renders03.png
+06-Baiku2022-Renders04.png
+07-Baiku2022-SKETCHES.png

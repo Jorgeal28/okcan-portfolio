@@ -10,6 +10,10 @@
 // - El primer archivo es la portada del portfolio (debe ser una imagen)
 // - Se admiten imágenes (jpg, png, webp, avif, gif) y vídeos (mp4, webm)
 // - Para cada imagen se guarda ancho/alto: la web usa eso para decidir el diseño
+// - ORDEN MANUAL (opcional): un archivo order.txt dentro de la carpeta del proyecto, con un nombre de
+//   archivo por línea (puede incluir subcarpeta: 51-exterior/01-foto.png). Lo listado va primero y en ese
+//   orden (la primera línea es la portada); lo que no esté listado se añade al final. Líneas vacías o con # se ignoran.
+//   Igual para los proyectos: projects/order.txt con los nombres de carpeta.
 // - El título sale del nombre de la carpeta: "01-carbon-motives" -> "Carbon Motives"
 import { readdirSync, readFileSync, writeFileSync, existsSync, openSync, readSync, closeSync } from 'node:fs';
 import { join } from 'node:path';
@@ -53,26 +57,42 @@ function imageSize(path) {
   return null; // formato sin cabecera conocida (p.ej. avif): la web lo trata como imagen ancha
 }
 
-function collect(dir, rel) {
+function collect(dir, rel, relName = '') {
   const entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) => collator.compare(a.name, b.name));
   const out = [];
   for (const e of entries.filter(e => e.isFile())) {
     const src = `${rel}/${encodeURIComponent(e.name)}`;
-    if (IMG.test(e.name)) out.push({ type: 'image', src, ...(imageSize(join(dir, e.name)) || {}) });
-    else if (VID.test(e.name)) out.push({ type: 'video', src });
+    if (IMG.test(e.name)) out.push({ type: 'image', src, name: relName + e.name, ...(imageSize(join(dir, e.name)) || {}) });
+    else if (VID.test(e.name)) out.push({ type: 'video', src, name: relName + e.name });
   }
   for (const d of entries.filter(e => e.isDirectory())) {
-    out.push(...collect(join(dir, d.name), `${rel}/${encodeURIComponent(d.name)}`));
+    out.push(...collect(join(dir, d.name), `${rel}/${encodeURIComponent(d.name)}`, `${relName}${d.name}/`));
   }
   return out;
 }
 
-const projects = readdirSync(projectsDir, { withFileTypes: true })
-  .filter(d => d.isDirectory())
-  .map(d => d.name)
-  .sort(collator.compare)
-  .map(folder => {
-    const items = collect(join(projectsDir, folder), `projects/${encodeURIComponent(folder)}`);
+// Lee un order.txt (si existe) y devuelve la lista de nombres
+function readOrder(file) {
+  if (!existsSync(file)) return [];
+  return readFileSync(file, 'utf8').split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#'));
+}
+// Pone primero lo listado (en ese orden) y después el resto en su orden por defecto
+function applyOrder(list, order, key) {
+  const rank = new Map(order.map((n, i) => [n, i]));
+  const listed = list.filter(x => rank.has(key(x))).sort((a, b) => rank.get(key(a)) - rank.get(key(b)));
+  const rest = list.filter(x => !rank.has(key(x)));
+  return [...listed, ...rest];
+}
+
+const folderNames = applyOrder(
+  readdirSync(projectsDir, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name).sort(collator.compare),
+  readOrder(join(projectsDir, 'order.txt')), n => n);
+
+const projects = folderNames.map(name => ({ name }))
+  .map(({ name: folder }) => {
+    const items = applyOrder(collect(join(projectsDir, folder), `projects/${encodeURIComponent(folder)}`),
+      readOrder(join(projectsDir, folder, 'order.txt')), it => it.name)
+      .map(({ name, ...it }) => it);
     const clean = folder.replace(/^\d+[-_ ]*/, '');
     const title = clean.replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) || folder;
     const slug = clean.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || folder;

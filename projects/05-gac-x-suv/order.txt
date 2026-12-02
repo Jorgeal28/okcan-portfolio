@@ -1,0 +1,12 @@
+# Orden de las fotos de este proyecto (una por línea). La primera es la portada.
+# Mueve las líneas para reordenar; lo que no esté aquí se añade al final.
+01-Artboard-1.png
+02-Artboard-2.png
+03-Artboard-3.png
+04-Artboard-4.png
+05-Artboard-5.png
+06-Artboard-6.png
+07-Artboard-7.png
+08-Artboard-8.png
+09-Artboard-9.png
+10-Artboard-10.png
